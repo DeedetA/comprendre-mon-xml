@@ -1,5 +1,10 @@
-<title>Synthèse RE2020</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Synthèse thermique</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400..600&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -316,6 +321,28 @@ i.before { background: var(--before); } i.after { background: var(--accent); } i
 .cal-step { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: grid; gap: 8px; justify-items: start; }
 .cal-step.hit { border-color: var(--bad-mark); background: var(--bad-soft); }
 .cal-c { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; }
+
+/* Carbone E+C- */
+.ec-card { gap: 18px; }
+.ec-level { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; }
+.ec-badge { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; font-family: var(--f-display); font-size: 1.4rem; font-weight: 600; }
+.ec-level.ok .ec-badge { background: var(--ok-soft); color: var(--ok); } .ec-level.bad .ec-badge { background: var(--bad-soft); color: var(--bad); } .ec-level.na .ec-badge { background: var(--surface-2); color: var(--muted); }
+.ec-level h3 { font-size: 1.25rem; } .ec-level p { color: var(--ink-2); margin-top: 4px; }
+.ec-row { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.ec-head { display: flex; justify-content: space-between; align-items: start; gap: 8px; flex-wrap: wrap; }
+.ec-head h4 { margin: 0; font-family: var(--f-display); font-weight: 500; font-size: 1.08rem; }
+.ec-head .tech { font-family: var(--f-mono); font-size: .72rem; color: var(--muted); }
+.ec-row .figure { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.ec-row .figure b { font-family: var(--f-display); font-size: 1.8rem; font-weight: 500; line-height: 1; }
+.ec-row .figure span { color: var(--ink-2); font-size: .86rem; }
+.ec-gauge { position: relative; height: 58px; }
+.ec-gauge .track { position: absolute; left: 0; right: 0; top: 24px; height: 10px; background: var(--surface-2); border-radius: 999px; }
+.ec-gauge .fill { position: absolute; left: 0; top: 24px; height: 10px; border-radius: 999px; }
+.ec-gauge .fill.ok { background: var(--ok-mark); } .ec-gauge .fill.bad { background: var(--bad-mark); }
+.ec-gauge .tick { position: absolute; top: 18px; height: 22px; border-left: 2px solid var(--threshold); }
+.ec-gauge .tick.soft { border-left: 1.5px dashed var(--ink-2); }
+.ec-lbl { position: absolute; font-family: var(--f-mono); font-size: .68rem; color: var(--ink-2); white-space: nowrap; transform: translateX(-50%); }
+.ec-lbl.top { top: 0; } .ec-lbl.bottom { top: 42px; } .ec-lbl.end { transform: translateX(-100%); }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 18px; border-radius: 999px; font-size: .9rem; z-index: 20; }
 footer.foot { margin-top: 48px; font-size: .84rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 4px; }
 
@@ -348,7 +375,8 @@ footer.foot { margin-top: 48px; font-size: .84rem; color: var(--muted); border-t
   .gauge .fill, .hbar .bar i { transition: width .5s ease; }
 }
 </style>
-
+</head>
+<body>
 <div class="wrap">
   <div class="topbar">
     <div class="brand"><h1>Synthèse thermique</h1><span class="tag">RE2020 · RT2012 · RT existant · DPE</span></div>
@@ -411,17 +439,19 @@ function parseRE2020(xmlText) {
   const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
   if (doc.getElementsByTagName('parsererror').length) throw new Error("Le fichier n'est pas un XML valide.");
   const root = doc.documentElement;
-  const datas = kid(root, 'Datas_Comp');
+  const datas = kid(root, 'Datas_Comp') || kid(kid(root, 'RSET'), 'Datas_Comp');
   const rsenv = kid(root, 'RSEnv') || (root.localName === 'RSEnv' ? root : null);
   /* RE2020 : sorties dans <RSET>. RT2012 : Entree_Projet / Sortie_Projet directement sous la racine. */
   const rset = kid(root, 'RSET') || (root.localName === 'RSET' ? root : null) || ((kid(root, 'Sortie_Projet') || kid(root, 'Entree_Projet')) ? root : null);
   if (!datas && !rset && !rsenv) throw new Error("Ce fichier ne ressemble pas à un RSEE / RSET : aucune des sections Datas_Comp, RSET, Sortie_Projet ou RSEnv n'a été trouvée.");
-  const schema = root.getAttribute('xsi:noNamespaceSchemaLocation') || '';
-  const regime = (!rsenv && (/rt2012/i.test(schema) || doc.getElementsByTagName('O_Shon_RT').length > 0)) ? 'RT2012' : 'RE2020';
+  const schema = [root, rset].map(e => (e && e.getAttribute('xsi:noNamespaceSchemaLocation')) || '').join(' ');
+  /* Un RSET RT2012 peut être accompagné d'un volet carbone RSEnv (méthode E+C-) : c'est toujours de la RT2012. */
+  const regime = (/rt2012/i.test(schema) || doc.getElementsByTagName('O_Shon_RT').length > 0) ? 'RT2012' : 'RE2020';
 
   /* --- Données générales --- */
   const dg = at(datas, 'donnees_generales');
-  const op = at(dg, 'operation');
+  const ecOp = at(rsenv, 'data_comp', 'donnees_generales', 'operation');
+  const op = at(dg, 'operation') || ecOp;
   const addr = a => {
     if (!a) return null;
     const o = { rue: txt(a, 'name') || kids(a, 'ligne').map(l => l.textContent.trim()).filter(Boolean).join(', '), cp: txt(a, 'postcode') || txt(a, 'code_postal'), ville: txt(a, 'city') || txt(a, 'ville') };
@@ -432,13 +462,13 @@ function parseRE2020(xmlText) {
   const simu = at(rset, 'Entree_Projet', 'Simu');
   const dept = txt(at(rset, 'Sortie_Projet'), 'Departement') || txt(simu, 'Departement');
   const meta = {
-    regime,
-    operation: txt(op, 'nom') || txt(op, 'name') || txt(at(rset, 'Entree_Projet'), 'Name') || 'Projet sans nom',
+    regime, ecLabel: regime === 'RT2012' && !!rsenv,
+    operation: txt(op, 'nom') || txt(op, 'name') || txt(ecOp, 'nom') || txt(at(rset, 'Entree_Projet'), 'Name') || 'Projet sans nom',
     description: txt(op, 'description'),
-    adresse: addr(kid(op, 'adresse')),
-    permis: txt(op, 'num_permis'), datePC: txt(op, 'date_depot_PC') || txt(at(rset, 'Entree_Projet', 'Simu'), 'Date_depot_PC'),
-    dateLivraison: txt(op, 'date_livraison'),
-    zone: txt(op, 'zone_climatique') || ZONE_DEPT[dept.padStart(2, '0')] || '', zoneDeduite: !txt(op, 'zone_climatique') && !!ZONE_DEPT[dept.padStart(2, '0')],
+    adresse: addr(kid(op, 'adresse')) || addr(kid(ecOp, 'adresse')),
+    permis: txt(op, 'num_permis') || txt(ecOp, 'num_permis'), datePC: txt(op, 'date_depot_PC') || txt(ecOp, 'date_depot_PC') || txt(at(rset, 'Entree_Projet', 'Simu'), 'Date_depot_PC'),
+    dateLivraison: txt(op, 'date_livraison') || txt(ecOp, 'date_livraison'),
+    zone: txt(op, 'zone_climatique') || txt(ecOp, 'zone_climatique') || ZONE_DEPT[dept.padStart(2, '0')] || '', zoneDeduite: !txt(op, 'zone_climatique') && !txt(ecOp, 'zone_climatique') && !!ZONE_DEPT[dept.padStart(2, '0')],
     altitude: num(op, 'altitude') ?? num(simu, 'Altitude'),
     departement: dept,
     cadastre: kids(kid(op, 'cadastre'), 'reference_cadastrale').map(c => c.textContent.trim()),
@@ -584,8 +614,11 @@ function parseRE2020(xmlText) {
       }
     }
 
-    /* Carbone (RSEnv) */
-    if (eo) {
+    /* Carbone E+C- (RT2012) */
+    if (eo && regime === 'RT2012') bat.ec = parseEC(eo, ei, envZones);
+
+    /* Carbone (RSEnv RE2020) */
+    if (eo && regime === 'RE2020') {
       const pe = leaves(kid(eo, 'indicateur_perf_env'));
       const ctb = kid(eo, 'contributeur');
       const sousContrib = name => kids(kid(ctb, name), 'sous_contributeur').map(s => ({ ref: s.getAttribute('ref'), ic: sumObj(dynSum(s)) })).sort((a, b) => a.ref - b.ref);
@@ -654,7 +687,7 @@ const ENERGIE_SC = { 1: 'Chauffage', 2: 'Refroidissement', 3: 'Eau chaude sanita
 const EAU_SC = { 1: 'Eau potable consommée', 2: 'Eaux usées rejetées' };
 const CHANTIER_SC = { 1: 'Énergie consommée sur le chantier', 2: 'Eau consommée sur le chantier', 3: 'Terres excavées : évacuation, transport, engins', 4: 'Autres postes du chantier' };
 const PHASES = { 'A1-A3': 'Fabrication des produits', 'A4-A5': 'Transport et mise en œuvre', 'B': 'Vie en œuvre (entretien, remplacements)', 'C': 'Fin de vie', 'D': 'Bénéfices hors cycle (recyclage, valorisation)', 'Bexp': 'Exploitation' };
-const TYPES_DONNEES = { 11: 'FDES / PEP individuelle', 12: 'FDES / PEP collective', 7: 'Configurateur', 13: 'Donnée par défaut (DED)', 14: 'Donnée conventionnelle ou forfait' };
+const TYPES_D = { 11: 'FDES / PEP individuelle', 12: 'FDES / PEP collective', 7: 'Configurateur', 13: 'Donnée par défaut (DED)', 14: 'Donnée conventionnelle ou forfait' };
 const UNITES = { 2: 'm²', 3: 'kg', 4: 'm³', 5: 'm', 7: 'kWh', 8: 'L', 11: 'm', 13: 'u', 47: 't·km' };
 const PAROIS = { 100: 'Mur', 200: 'Plancher bas', 300: 'Toiture / plancher haut' };
 const PAROIS_RT = { 1: 'Mur', 2: 'Plancher bas', 3: 'Toiture / plancher haut', 4: 'Paroi sur local non chauffé' };
@@ -835,7 +868,7 @@ function cartouche(M) {
     ['Étude', `<span class="val">${esc(log)} <small>· ${fdate(m.logiciel?.date)}</small></span>`],
   ];
   return `<div class="cartouche">
-    <div class="c-title"><div><span class="lbl">${F === 'dpe' ? 'Diagnostic' : 'Opération'} <span class="regime">${esc(m.regime || 'RE2020')}</span></span><h2>${esc(m.operation)}</h2>${a ? `<p class="addr">${esc([a.rue, [a.cp, a.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '))}</p>` : ''}</div>
+    <div class="c-title"><div><span class="lbl">${F === 'dpe' ? 'Diagnostic' : 'Opération'} <span class="regime">${esc(m.regime || 'RE2020')}${m.ecLabel ? ' · E+C-' : ''}</span></span><h2>${esc(m.operation)}</h2>${a ? `<p class="addr">${esc([a.rue, [a.cp, a.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '))}</p>` : ''}</div>
       <div class="kpis">${kpis.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div></div>
     ${cells.map(([l, v]) => `<div><span class="lbl">${esc(l)}</span>${v}</div>`).join('')}
   </div>`;
@@ -891,7 +924,7 @@ function essentiel(M, b) {
     <section class="block"><div class="block-head"><div><span class="eyebrow">${esc(b.name)}${b.logements ? ' · ' + fmt(b.logements, 0) + ' logements' : ''} · ${fmt(b.sref, 0)} m² ${esc(b.surfLabel || '')}</span><h2>Les ${INDICATORS.length} indicateurs, en clair</h2></div></div>
       <p class="lede">Pour chaque indicateur, plus la valeur est basse, mieux c'est. La barre montre le résultat du projet, le trait vertical le maximum autorisé.</p>
       <div class="themes">${themes}</div></section>
-    ${FAMILY === 'existant' ? beforeAfterBlock(M, b) + factsEx(M, b) : factsBlock(M, b) + stairsBlock(b)}`;
+    ${FAMILY === 'existant' ? beforeAfterBlock(M, b) + factsEx(M, b) : factsBlock(M, b) + ecBlock(b) + stairsBlock(b)}`;
 }
 
 function indicatorCard(r, b) {
@@ -930,7 +963,7 @@ function factsBlock(M, b) {
     if (tot > 0) F.push(['Premier poste de consommation', `<b>${esc(top[0][0])}</b> : ${pct(top[0][1] / tot)} de l'énergie consommée${top[1] && top[1][1] > 0 ? `, devant ${esc(top[1][0].toLowerCase())} (${pct(top[1][1] / tot)})` : ''}.`]);
   }
   if (b.tic) F.push(['Journée chaude', `Lors d'une journée chaude type, la température intérieure maximale atteindrait <b>${fmt(b.tic.val)} °C</b>, pour une référence de ${fmt(b.tic.max)} °C.`]);
-  if (b.dh) F.push(['Été caniculaire', `Sur l'été type utilisé par le calcul, environ <b>${fmt(b.dh.h, 0)} heures</b> sont jugées inconfortables, sans climatisation.`]);
+  if (b.dh && REGIME === 'RE2020') F.push(['Été caniculaire', `Sur l'été type utilisé par le calcul, environ <b>${fmt(b.dh.h, 0)} heures</b> sont jugées inconfortables, sans climatisation.`]);
   if (b.env?.icc != null && b.sref) {
     F.push(['Empreinte de la construction', `Matériaux, équipements et chantier représentent <b>${fmt(b.env.icc * b.sref / 1000, 0)} tonnes d'équivalent CO₂</b> sur 50 ans, soit ${fmt(b.env.icc, 0)} kg par m².`]);
     const lots = (b.env.lots || []).filter(l => l.ic > 0).sort((a, c) => c.ic - a.ic);
@@ -1041,6 +1074,7 @@ function detConfort(b) {
 }
 
 function detCarbone(b) {
+  if (b.ec) return detCarboneEC(b);
   const E = b.env; if (!E) return '';
   const contrib = [['Matériaux et équipements', E.composant, '--s1'], ['Chantier', E.chantier, '--s2'], ['Énergie', E.ice, '--s3'], ['Eau', E.eau, '--s4']];
   const tot = contrib.reduce((s, c) => s + (c[1] || 0), 0);
@@ -1067,7 +1101,8 @@ function detCarbone(b) {
 }
 
 function detProduits(b) {
-  const P = b.env?.products; if (!P || !P.length) return '';
+  const P = (b.env || b.ec)?.products; if (!P || !P.length) return '';
+  const TYPES_DONNEES = b.ec ? TYPES_EC : TYPES_D;
   const counts = {}; P.forEach(p => { counts[p.type] = (counts[p.type] || 0) + 1; });
   const lots = Array.from(new Set(P.map(p => p.lot))).sort((a, c) => a - c);
   return `<h2>Produits et données environnementales saisis</h2><div class="panel">
@@ -1081,7 +1116,8 @@ function detProduits(b) {
 }
 function renderProducts() {
   const tb = document.getElementById('prod-body'); if (!tb) return;
-  const b = state.model.buildings[state.bi]; const P = b.env.products;
+  const b = state.model.buildings[state.bi]; const P = (b.env || b.ec).products;
+  const TYPES_DONNEES = b.ec ? TYPES_EC : TYPES_D;
   const q = (document.getElementById('f-q').value || '').toLowerCase(), lot = document.getElementById('f-lot').value, ty = document.getElementById('f-type').value;
   const F = P.filter(p => (!lot || p.lot === lot) && (!ty || p.type === ty) && (!q || (p.nom + ' ' + p.commentaire).toLowerCase().includes(q)));
   tb.innerHTML = F.map(p => `<tr><td class="mono">${esc(p.sousLot)}</td><td>${esc(p.nom)}${p.commentaire ? `<br><span class="note">${esc(p.commentaire)}</span>` : ''}</td><td class="r">${fmt(p.quantite, 2)}</td><td>${esc(UNITES[p.unite] || 'UF ' + p.unite)}</td><td class="r">${fmt(p.dve, 0)}</td><td class="note">${esc(TYPES_DONNEES[p.type] || 'Type ' + p.type)}</td></tr>`).join('');
@@ -1777,6 +1813,109 @@ function detailDPE(M, b) {
 }
 
 /* ========================================================================
+   7. CARBONE E+C- (volet RSEnv des fichiers RT2012)
+   ======================================================================== */
+const EC_CONTRIB = { 1: ['Produits de construction et équipements', '--s1'], 2: ['Consommations d’énergie', '--s2'], 3: ['Consommations et rejets d’eau', '--s3'], 4: ['Chantier', '--s4'] };
+const TYPES_EC = { 1: 'Donnée spécifique individuelle (FDES / PEP)', 2: 'Donnée spécifique collective', 3: 'Donnée par défaut (DED)', 6: 'Lot forfaitaire' };
+function gesOf(el) {
+  const it = kids(kid(el, 'indicateurs_collection'), 'indicateur').find(i => /gaz à effet de serre/i.test(txt(i, 'nom')));
+  return it ? num(it, 'valeur') : null;
+}
+function parseEC(eo, ei, envZones) {
+  const perf = kids(kid(eo, 'indicateurs_performance_collection'), 'indicateurs_performance').map(i => num(i, 'valeur'));
+  const zOut = kids(eo, 'zone');
+  const sdp = envZones.reduce((s, z) => s + (num(z, 'sdp') || 0), 0) || null;
+  const contrib = kids(eo, 'contributeur').map(c => ({ ref: c.getAttribute('ref'), kg: gesOf(c) || 0 })).sort((a, c) => a.ref - c.ref);
+  const forf = {};
+  zOut.forEach(z => kids(z, 'contributeur').forEach(c => kids(c, 'lot').forEach(l => { if (txt(l, 'valeur_forfaitaire') === '1') forf[l.getAttribute('ref')] = true; })));
+  const c1 = kids(eo, 'contributeur').find(c => c.getAttribute('ref') === '1');
+  const lots = kids(c1, 'lot').map(l => ({
+    ref: l.getAttribute('ref'), kg: gesOf(l) || 0, forfait: !!forf[l.getAttribute('ref')],
+    sous: kids(l, 'sous_lot').map(s => ({ ref: s.getAttribute('ref'), kg: gesOf(s) || 0 })),
+  })).sort((a, c) => a.ref - c.ref);
+  const products = [];
+  envZones.forEach(z => kids(z, 'contributeur').filter(c => c.getAttribute('ref') === '1').forEach(c => kids(c, 'lot').forEach(l => kids(l, 'donnees_composant').forEach(p => products.push({
+    lot: l.getAttribute('ref'), sousLot: l.getAttribute('ref'), nom: txt(p, 'nom'), quantite: num(p, 'quantite'),
+    unite: txt(p, 'unite_uf'), dve: num(p, 'dve'), type: txt(p, 'type_donnees'), commentaire: txt(p, 'commentaire'),
+  })))));
+  envZones.forEach(z => kids(z, 'contributeur').filter(c => c.getAttribute('ref') === '1').forEach(c => kids(c, 'lot').forEach(l => kids(l, 'sous_lot').forEach(s => kids(s, 'donnees_composant').forEach(p => products.push({
+    lot: l.getAttribute('ref'), sousLot: l.getAttribute('ref') + '.' + s.getAttribute('ref'), nom: txt(p, 'nom'), quantite: num(p, 'quantite'),
+    unite: txt(p, 'unite_uf'), dve: num(p, 'dve'), type: txt(p, 'type_donnees'), commentaire: txt(p, 'commentaire'),
+  }))))));
+  /* Les 6 indicateurs de performance arrivent sans nom distinct : Eges, Eges max C1, Eges max C2, Eges PCE, Eges PCE max C1, Eges PCE max C2.
+     On ne les retient que si cet ordre est cohérent. */
+  let ind = null;
+  if (perf.length >= 6) {
+    const [eges, egesC1, egesC2, pce, pceC1, pceC2] = perf;
+    if ([eges, egesC1, egesC2, pce, pceC1, pceC2].every(v => v != null) && egesC1 >= egesC2 && pceC1 >= pceC2 && eges >= pce) ind = { eges, egesC1, egesC2, pce, pceC1, pceC2 };
+  }
+  const level = ind ? (ind.eges <= ind.egesC2 && ind.pce <= ind.pceC2 ? 2 : ind.eges <= ind.egesC1 && ind.pce <= ind.pceC1 ? 1 : 0) : null;
+  return { sdp, ind, level, contrib, lots, products, partGen: num(eo, 'part_donnees_generiques'), periode: num(ei, 'periode_reference'), modul: leaves(kid(zOut[0], 'coefficients_modulateurs')) };
+}
+
+function ecGauge(label, tech, v, c1, c2) {
+  const top = Math.max(v, c1) * 1.15 || 1, x = n => Math.max(0, Math.min(100, n / top * 100));
+  const k = v <= c2 ? 'ok' : v <= c1 ? 'ok' : 'bad';
+  const lvl = v <= c2 ? 'Sous le seuil Carbone 2' : v <= c1 ? 'Sous le seuil Carbone 1' : 'Au-dessus du seuil Carbone 1';
+  return `<div class="ec-row">
+    <div class="ec-head"><div><h4>${esc(label)}</h4><span class="tech">${esc(tech)} · kg éq. CO₂/m² SDP</span></div>${pill({ k: v <= c1 ? 'ok' : 'bad' }, lvl)}</div>
+    <div class="figure"><b>${fmt(v, 0)}</b><span>kg éq. CO₂/m² · Carbone 1 : ${fmt(c1, 0)} · Carbone 2 : ${fmt(c2, 0)}</span></div>
+    <div class="ec-gauge" role="img" aria-label="${esc(tech)} ${fmt(v, 0)}, seuil Carbone 1 ${fmt(c1, 0)}, seuil Carbone 2 ${fmt(c2, 0)}">
+      <span class="ec-lbl top" style="left:${x(c2)}%">C2 ${fmt(c2, 0)}</span>
+      <div class="track"></div><div class="fill ${k}" style="width:${x(v)}%"></div>
+      <div class="tick soft" style="left:${x(c2)}%"></div><div class="tick" style="left:${x(c1)}%"></div>
+      <span class="ec-lbl bottom ${x(c1) > 82 ? 'end' : ''}" style="left:${x(c1)}%">C1 ${fmt(c1, 0)}</span>
+    </div></div>`;
+}
+
+function ecBlock(b) {
+  const E = b.ec; if (!E) return '';
+  const tot = E.contrib.reduce((s, c) => s + c.kg, 0);
+  const lvlTxt = E.level == null ? 'Niveau non déterminé' : E.level === 2 ? 'Niveau Carbone 2 atteint' : E.level === 1 ? 'Niveau Carbone 1 atteint' : 'Niveau Carbone 1 non atteint';
+  const lvlK = E.level == null ? 'na' : E.level >= 1 ? 'ok' : 'bad';
+  let say = '';
+  if (E.ind) {
+    if (E.level === 2) say = 'Les deux indicateurs sont sous les seuils Carbone 2, le niveau le plus exigeant.';
+    else if (E.level === 1) {
+      const miss = [E.ind.eges > E.ind.egesC2 ? `l'empreinte totale dépasse de ${pct((E.ind.eges - E.ind.egesC2) / E.ind.egesC2)} le seuil Carbone 2` : '', E.ind.pce > E.ind.pceC2 ? `les matériaux et équipements dépassent de ${pct((E.ind.pce - E.ind.pceC2) / E.ind.pceC2)} leur seuil Carbone 2` : ''].filter(Boolean);
+      say = `Les deux indicateurs sont sous les seuils Carbone 1. Pour viser Carbone 2, ${miss.join(' et ')}.`;
+    } else say = 'Au moins un indicateur dépasse son seuil Carbone 1.';
+  }
+  const topLot = E.lots.slice().sort((a, c) => c.kg - a.kg)[0], pceTot = E.lots.reduce((s, l) => s + l.kg, 0);
+  return `<section class="block"><div><span class="eyebrow">${esc(b.name)} · méthode E+C-</span><h2>Empreinte carbone</h2></div>
+    <p class="lede">Ce fichier contient aussi le calcul carbone de la méthode E+C-, utilisée notamment par des labels. Ce n'est pas une exigence de la RT2012. Les valeurs sont en kg d'équivalent CO₂ par m² de surface de plancher (SDP), sur ${fmt(E.periode || 50, 0)} ans.</p>
+    <div class="panel ec-card">
+      <div class="ec-level ${lvlK}"><span class="ec-badge">${E.level == null ? '?' : E.level >= 1 ? 'C' + E.level : '–'}</span><div><h3>${lvlTxt}</h3><p>${esc(say)}</p></div></div>
+      ${E.ind ? `<div class="grid2">${ecGauge('Toute l’empreinte du bâtiment', 'Eges', E.ind.eges, E.ind.egesC1, E.ind.egesC2)}${ecGauge('Matériaux et équipements', 'Eges PCE', E.ind.pce, E.ind.pceC1, E.ind.pceC2)}</div>` : '<p class="note">Les indicateurs de performance du fichier n\'ont pas pu être interprétés.</p>'}
+      ${tot ? `<div><span class="eyebrow">D'où viennent les émissions</span>
+        <div class="stack" role="img" aria-label="Répartition des émissions par contributeur" style="margin-top:8px">${E.contrib.map(c => `<i style="width:${c.kg / tot * 100}%;background:var(${(EC_CONTRIB[c.ref] || ['', '--muted'])[1]})" title="${esc((EC_CONTRIB[c.ref] || ['Contributeur ' + c.ref])[0])} : ${pct(c.kg / tot)}"></i>`).join('')}</div>
+        <div class="legend" style="margin-top:8px">${E.contrib.map(c => `<span><i style="background:var(${(EC_CONTRIB[c.ref] || ['', '--muted'])[1]})"></i>${esc((EC_CONTRIB[c.ref] || ['Contributeur ' + c.ref])[0])} <b class="num">${pct(c.kg / tot)}</b></span>`).join('')}</div></div>` : ''}
+      ${topLot && pceTot ? `<p class="say">Côté matériaux, le premier poste est <b>${esc(lotPlain(topLot.ref).toLowerCase())}</b> : ${pct(topLot.kg / pceTot)} des émissions des produits et équipements.</p>` : ''}
+    </div></section>`;
+}
+
+function detCarboneEC(b) {
+  const E = b.ec, tot = E.contrib.reduce((s, c) => s + c.kg, 0), pceTot = E.lots.reduce((s, l) => s + l.kg, 0), S = E.sdp;
+  const row = (lbl, tech, v, c1, c2) => { const j1 = judge(v, c1), j2 = judge(v, c2); return `<tr><td>${esc(lbl)}<br><span class="note">${esc(tech)}</span></td><td class="r">${fmtFixed(v)}</td><td class="r">${fmtFixed(c1)}</td><td>${pill(j1.k === 'bad' ? j1 : { k: 'ok' }, j1.k === 'bad' ? 'Dépassé' : 'Respecté')}</td><td class="r">${fmtFixed(c2)}</td><td>${pill(j2.k === 'bad' ? j2 : { k: 'ok' }, j2.k === 'bad' ? 'Dépassé' : 'Respecté')}</td></tr>`; };
+  const M = E.modul || {};
+  return `<h2>Carbone (méthode E+C-)</h2><div class="grid2">
+    ${E.ind ? `<div class="panel" style="grid-column:1/-1"><h3>Indicateurs <small>kg éq. CO₂/m² SDP · ${fmt(E.periode || 50, 0)} ans</small></h3><div class="tbl"><table><thead><tr><th>Indicateur</th><th class="r">Projet</th><th class="r">Seuil C1</th><th>Carbone 1</th><th class="r">Seuil C2</th><th>Carbone 2</th></tr></thead><tbody>
+      ${row('Toute l’empreinte du bâtiment', 'Eges', E.ind.eges, E.ind.egesC1, E.ind.egesC2)}${row('Matériaux et équipements', 'Eges PCE', E.ind.pce, E.ind.pceC1, E.ind.pceC2)}</tbody></table></div>
+      <div class="chips"><span class="chip">SDP <b>${fmt(S, 0)}</b> m²</span>${E.partGen != null ? `<span class="chip">Part de données génériques <b>${pct(E.partGen, 1)}</b></span>` : ''}${['mgctype', 'mgcgeo', 'mgcalt', 'mgcsurf'].filter(k => M[k] != null).map(k => `<span class="chip">${esc(k.replace('mgc', 'Mgc'))} <b>${fmt(M[k], 3)}</b></span>`).join('')}</div>
+      <p class="note">Indicateurs et seuils (modulés selon le projet) lus dans le fichier. La méthode E+C- est une analyse de cycle de vie statique : ses valeurs ne se comparent pas directement à l'Ic construction de la RE2020, calculée en ACV dynamique.</p></div>` : ''}
+    <div class="panel"><h3>Émissions par contributeur <small>tonnes éq. CO₂ sur la durée de vie</small></h3>
+      ${hbars(E.contrib.map(c => ({ name: (EC_CONTRIB[c.ref] || ['Contributeur ' + c.ref])[0], v: c.kg / 1000, share: tot ? c.kg / tot : null })), { d: 1 })}
+      <p class="note">Totaux par contributeur du fichier. Leur somme rapportée à la SDP (${fmt(S ? tot / S : null, 0)} kg/m²) peut différer légèrement de l'Eges calculé par le logiciel.</p></div>
+    <div class="panel"><h3>Matériaux et équipements par lot <small>kg éq. CO₂/m² SDP</small></h3>
+      ${hbars(E.lots.slice().sort((a, c) => c.kg - a.kg).map(l => ({ name: `${l.ref}. ${lotName(l.ref)}`, sub: l.forfait ? 'valeur forfaitaire' : '', v: S ? l.kg / S : l.kg, share: pceTot ? l.kg / pceTot : null })))}</div>
+    <div class="panel" style="grid-column:1/-1"><h3>Détail par lot et sous-lot</h3><div class="tbl"><table><thead><tr><th>Lot</th><th class="r">kg éq. CO₂</th><th class="r">kg/m² SDP</th><th class="r">Part</th><th class="r">Produits</th></tr></thead><tbody>
+      ${E.lots.map(l => `<tr><td><b>${esc(l.ref)}. ${esc(lotName(l.ref))}</b>${l.forfait ? ' <span class="note">· forfait</span>' : ''}</td><td class="r"><b>${fmt(l.kg, 0)}</b></td><td class="r">${S ? fmtFixed(l.kg / S) : '–'}</td><td class="r">${pct(l.kg / pceTot, 1)}</td><td class="r">${E.products.filter(p => p.lot === l.ref).length}</td></tr>
+        ${l.forfait ? '' : l.sous.map(s => `<tr class="sub"><td>Sous-lot ${esc(l.ref)}.${esc(s.ref)}</td><td class="r">${fmt(s.kg, 0)}</td><td class="r">${S ? fmtFixed(s.kg / S) : '–'}</td><td class="r">${pct(s.kg / pceTot, 1)}</td><td class="r">${E.products.filter(p => p.sousLot === l.ref + '.' + s.ref).length}</td></tr>`).join('')}`).join('')}
+      <tr class="total"><td>Total produits et équipements</td><td class="r">${fmt(pceTot, 0)}</td><td class="r">${S ? fmtFixed(pceTot / S) : '–'}</td><td class="r">100 %</td><td class="r">${E.products.length}</td></tr></tbody></table></div></div>
+  </div>`;
+}
+
+/* ========================================================================
    5. ÉVÉNEMENTS
    ======================================================================== */
 function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 2200); }
@@ -1827,3 +1966,5 @@ new MutationObserver(rerender).observe(document.documentElement, { attributes: t
   render();
 })();
 </script>
+</body>
+</html>
